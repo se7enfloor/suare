@@ -4,6 +4,7 @@
 - **Funnel Display**: SIL Open Font License 1.1, see [FUNNEL-OFL.txt](FUNNEL-OFL.txt)
 - **Phosphor Icons** (`app/src/main/java/com/suare/launcher/ui/Icons.kt`): MIT, text below
 - **Blender Foundation stills** in `demofeed/`: CC BY
+- **Glass effect** (`app/src/main/java/com/suare/launcher/ui/Glass.kt`): adapted from [Nuvio Alpha](https://github.com/se7enfloor/NuvioAlpha), a fork of NuvioTV, GPL-3.0
 
 ## Phosphor Icons
 
