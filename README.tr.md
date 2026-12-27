@@ -34,7 +34,7 @@ Satırda ne göründüğü uygulamalarına bağlı. Bazıları Android TV ile hi
 
 ## Kurulum
 
-Android 7.0 ve üstü gerekir. Diğer uygulamaların yapımlarını göstermek için Android 8.0 ve üstü gerekir.
+Android 7.0 ve üstü gerekir. Tek APK, 32 ve 64 bit ARM ile x86'yı kapsar. Android 9 ve 11 yüklü 32 bit ARM kutularda denendi; x86 denenmedi. Diğer uygulamaların yapımlarını göstermek için Android 8.0 ve üstü gerekir.
 
 1. Televizyonundaki **Downloader** uygulamasına **4975488** kodunu yaz. Kod her zaman son sürümü indirir.
 
@@ -42,7 +42,7 @@ Android 7.0 ve üstü gerekir. Diğer uygulamaların yapımlarını göstermek i
 
    ```sh
    adb connect TV_IP
-   adb install -r Suare-1.0.0.apk
+   adb install -r Suare.apk
    ```
 
 2. Suare'de **Ayarlar > İçerikler** sayfasından **TV Kayıtlarını Oku** ve **Oynatma Takibi** izinlerini ver. Kutunda bu ekranlar yoksa:

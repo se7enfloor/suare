@@ -19,10 +19,10 @@ android {
         applicationId = "com.suare.launcher"
         minSdk = 24
         targetSdk = 35
-        versionCode = 30
-        versionName = "1.0.0"
-        // 32 bit TV kutuları (armeabi-v7a) asıl hedef; arm64 yeni cihazlar ve emülatör için.
-        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
+        versionCode = 31
+        versionName = "1.0.1"
+        // Tek APK: 32 bit TV kutuları (armeabi-v7a) asıl hedef; x86 yalnızca derlenir, cihazda denenmedi.
+        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64") }
     }
     signingConfigs {
         if (!signing.isEmpty) create("release") {

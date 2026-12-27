@@ -34,7 +34,7 @@ What appears in the row depends on your apps. Some share nothing with Android TV
 
 ## Install
 
-You need Android 7.0 or later. Continue Watching from other apps needs Android 8.0 or later.
+You need Android 7.0 or later. One APK covers ARM and x86, 32-bit and 64-bit. It has been tested on 32-bit ARM boxes with Android 9 and 11; x86 is untested. Continue Watching from other apps needs Android 8.0 or later.
 
 1. In the **Downloader** app on your TV, enter the code **4975488**. It always gets the latest version.
 
@@ -42,7 +42,7 @@ You need Android 7.0 or later. Continue Watching from other apps needs Android 8
 
    ```sh
    adb connect TV_IP
-   adb install -r Suare-1.0.0.apk
+   adb install -r Suare.apk
    ```
 
 2. Open Suare and go to **Settings > Content** to allow **Read TV Listings** and **Playback Tracking**. If your box doesn't have those screens, use adb:
