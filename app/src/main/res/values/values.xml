@@ -1,0 +1,11 @@
+<resources>
+    <string name="home_service_desc">Opens Suare when the Home button on the remote is pressed and can show the power menu. It does not read screen content.</string>
+    <string name="media_service">Suare playback tracking</string>
+    <string name="home_service">Suare Home button</string>
+    <color name="ink">#07080B</color>
+    <style name="Theme.Suare" parent="android:Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/ink</item>
+        <item name="android:colorBackground">@color/ink</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+</resources>

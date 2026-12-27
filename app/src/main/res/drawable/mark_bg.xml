@@ -1,0 +1,12 @@
+<!-- logo/uret.py üretir; elle değiştirme. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#1B1221" android:pathData="M0,0H108V108H0Z" />
+    <path android:fillColor="#D9434A" android:pathData="M0,0H43V18A129,129 0 0,1 6.4,108H0Z" />
+    <path android:fillColor="#D9434A" android:pathData="M168,0H65V18A129,129 0 0,0 101.6,108H168Z" />
+    <path android:fillColor="#B5303A" android:pathData="M-60,0H32V18A129,129 0 0,1 -4.6,108H-60Z" />
+    <path android:fillColor="#B5303A" android:pathData="M168,0H76V18A129,129 0 0,0 112.6,108H168Z" />
+    <path android:fillColor="#8E2331" android:pathData="M-60,0H21V18A129,129 0 0,1 -15.6,108H-60Z" />
+    <path android:fillColor="#8E2331" android:pathData="M168,0H87V18A129,129 0 0,0 123.6,108H168Z" />
+    <path android:fillColor="#6B1A29" android:pathData="M-60,0H10V18A129,129 0 0,1 -26.6,108H-60Z" />
+    <path android:fillColor="#6B1A29" android:pathData="M168,0H98V18A129,129 0 0,0 134.6,108H168Z" />
+</vector>

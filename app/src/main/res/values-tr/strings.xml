@@ -1,0 +1,5 @@
+<resources>
+    <string name="home_service_desc">Kumandanın Ana Ekran tuşuna basıldığında Suare\'yi açar ve güç menüsünü gösterebilir. Ekran içeriğini okumaz.</string>
+    <string name="media_service">Suare oynatma takibi</string>
+    <string name="home_service">Suare ana ekran tuşu</string>
+</resources>

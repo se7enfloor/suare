@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Suare</title>
+<style>
+:root{--bg:#120d18;--card:#1e1727;--line:#352a42;--text:#f6f1f7;--dim:#b3a6bb;--hot:#ffb38a;--on:#331022}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif;padding:20px 16px calc(96px + env(safe-area-inset-bottom));max-width:560px;margin-inline:auto}
+h1{font-size:28px;letter-spacing:-.02em;margin:8px 0 2px}h2{font-size:18px;margin:32px 0 4px}
+p{color:var(--dim);margin:0 0 12px}
+button,.file{font:inherit;font-weight:600;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;min-height:48px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.primary{background:var(--hot);color:var(--on);border-color:var(--hot)}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.file:focus-within,button:focus-visible,input:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 140px}
+input[type=text]{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0;min-height:48px;width:100%}
+ul{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+li img{width:40px;height:40px;border-radius:9px}
+li .name{overflow-wrap:anywhere}li .off{color:var(--dim)}
+li .acts{display:flex;gap:6px;grid-column:2;flex-wrap:wrap}
+li .acts button,li .acts .file{min-width:44px;min-height:44px;padding:0 10px;font-size:14px}
+[aria-pressed=true]{background:var(--hot)!important;color:var(--on)!important;border-color:var(--hot)!important}
+#msg{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));max-width:528px;margin:auto;background:var(--text);color:#1a121f;font-weight:600;border-radius:12px;padding:14px 16px;transform:translateY(200%);transition:transform .2s}
+#msg.on{transform:none}
+@media(prefers-reduced-motion:reduce){#msg{transition:none}}
+</style></head><body>
+<h1>Suare</h1><p>Yaptığın değişiklik televizyonda hemen görünür.</p>
+
+<h2>Arka Plan</h2><p>Yatay bir fotoğraf en iyi sonucu verir.</p>
+<label class="file primary">Fotoğraf seç<input type="file" accept="image/*" id="wall"></label>
+
+<h2>Yazı Tipi</h2><p>TTF veya OTF dosyası seç. Televizyondaki bütün yazılar ona döner.</p>
+<div class="row"><label class="file">Yazı tipi seç<input type="file" accept=".ttf,.otf,font/ttf,font/otf" id="font"></label><button id="nofont" hidden>Kaldır</button></div>
+
+<h2>APK Gönder</h2><p>Dosya televizyona aktarılır, yüklemeyi kumandayla onaylarsın.</p>
+<label class="file">APK seç<input type="file" accept=".apk,application/vnd.android.package-archive" id="apk"></label>
+
+<h2>Hava Durumu</h2>
+<form class="row" id="cityf"><input type="text" id="city" aria-label="Şehir" placeholder="Şehir" style="flex:3 1 180px"><button>Kaydet</button></form>
+
+<h2>Eksik Afişler</h2><p>Bazı uygulamalar dikey afiş vermez. themoviedb.org hesabının ayarlarından aldığın ücretsiz API anahtarını gir, afişler oradan tamamlansın.</p>
+<form class="row" id="tmdbf"><input type="text" id="tmdb" aria-label="TMDB anahtarı" placeholder="TMDB anahtarı" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:3 1 180px"><button>Kaydet</button></form><button id="notmdb" hidden>Anahtarı sil</button>
+
+<h2>Uygulamalar</h2><p>Sırayı değiştir, gizle veya kendi afişini ekle.</p><ul id="list"></ul>
+
+<h2>Yedek</h2><p>Görünüm ve düzen ayarlarını saklar. PIN, görseller ve TMDB anahtarı yedeğe girmez.</p>
+<div class="row"><button id="save">Yedeği indir</button><label class="file">Yedek yükle<input type="file" id="load"></label></div>
+<div id="msg" role="status"></div>
+<script>
+const EN={"Yaptığın değişiklik televizyonda hemen görünür.": "Changes show up on the TV right away.", "Arka Plan": "Background", "Yatay bir fotoğraf en iyi sonucu verir.": "A landscape photo works best.", "Fotoğraf seç": "Choose photo", "Yazı Tipi": "Font", "TTF veya OTF dosyası seç. Televizyondaki bütün yazılar ona döner.": "Choose a TTF or OTF file. All text on the TV will use it.", "Yazı tipi seç": "Choose font", "Kaldır": "Remove", "APK Gönder": "Send APK", "Dosya televizyona aktarılır, yüklemeyi kumandayla onaylarsın.": "The file is sent to the TV and you approve the install with the remote.", "APK seç": "Choose APK", "Hava Durumu": "Weather", "Şehir": "City", "Kaydet": "Save", "Uygulamalar": "Apps", "Sırayı değiştir, gizle veya kendi afişini ekle.": "Reorder, hide or add your own poster.", "Yedek": "Backup", "Görünüm ve düzen ayarlarını saklar. PIN, görseller ve TMDB anahtarı yedeğe girmez.": "Saves appearance and layout settings. The PIN and images are not included.", "Yedeği indir": "Download backup", "Yedek yükle": "Restore backup", "Televizyona ulaşılamıyor. TV'de bu ekranın açık olduğundan emin ol.": "Can't reach the TV. Make sure this screen is still open on it.", "yukarı": "up", "aşağı": "down", "Göster": "Show", "Gizle": "Hide", "Afiş ✓": "Poster ✓", "Afiş": "Poster", "afişi": "poster", "özgün afişe dön": "restore original poster", "Afiş değişti": "Poster changed", "Gönderiliyor…": "Sending…", "Arka plan değişti": "Background changed", "Yazı tipi eklendi": "Font added", "Yazı tipi kaldırıldı": "Font removed", "Yüklemeyi televizyonda onayla": "Approve the install on the TV", "Şehir kaydedildi": "City saved", "Eksik Afişler": "Missing Posters", "Bazı uygulamalar dikey afiş vermez. themoviedb.org hesabının ayarlarından aldığın ücretsiz API anahtarını gir, afişler oradan tamamlansın.": "Some apps don't provide portrait posters. Enter the free API key from your themoviedb.org account settings to fill them in.", "TMDB anahtarı": "TMDB key", "Anahtar kayıtlı": "Key saved", "Anahtarı sil": "Delete key", "Anahtar kaydedildi": "Key saved", "Anahtar silindi": "Key deleted", "Yedek yüklendi": "Backup restored", "suare-yedek.json": "suare-backup.json"};
+// Dili televizyon belirler; İngilizcede sayfadaki yazılar yüklenirken çevrilir.
+const L=s=>document.documentElement.lang==='en'&&EN[s]||s;
+{const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){const s=n.nodeValue.trim();if(n.parentNode.tagName!=='SCRIPT'&&EN[s])n.nodeValue=L(s)}}
+for(const i of ['city','tmdb'])for(const a of ['aria-label','placeholder']){const c=document.getElementById(i);c.setAttribute(a,L(c.getAttribute(a)))}
+const k=new URLSearchParams(location.search).get('k'),$=i=>document.getElementById(i);let S,t;
+const say=m=>{$('msg').textContent=m;$('msg').classList.add('on');clearTimeout(t);t=setTimeout(()=>$('msg').classList.remove('on'),4000)};
+async function api(p,body,q=''){let r;try{r=await fetch(`/api/${p}?k=${k}${q}`,body===undefined?{}:{method:'POST',body})}catch{say(L("Televizyona ulaşılamıyor. TV'de bu ekranın açık olduğundan emin ol."));throw 0}
+ if(!r.ok){say(await r.text());throw 0}return r}
+const put=()=>api('config',JSON.stringify({order:S.order,hidden:S.hidden})).then(draw);
+function btn(label,aria,fn,pressed){const b=document.createElement('button');b.textContent=label;b.setAttribute('aria-label',aria);if(pressed!==undefined)b.setAttribute('aria-pressed',pressed);b.onclick=fn;return b}
+function item(a,i){const li=document.createElement('li'),im=new Image,n=document.createElement('span'),x=document.createElement('span');im.src=`/api/icon?k=${k}&pkg=${a.pkg}`;im.alt='';im.loading='lazy';n.className='name';n.textContent=a.label;x.className='acts';
+ const hid=S.hidden.includes(a.pkg);if(hid)n.classList.add('off');
+ const mv=d=>()=>{const j=i+d;if(j<0||j>=S.order.length)return;[S.order[i],S.order[j]]=[S.order[j],S.order[i]];put()};
+ x.append(btn('↑',a.label+' '+L('yukarı'),mv(-1)),btn('↓',a.label+' '+L('aşağı'),mv(1)),btn(L(hid?'Göster':'Gizle'),L(hid?'Göster':'Gizle')+': '+a.label,()=>{S.hidden=hid?S.hidden.filter(p=>p!=a.pkg):[...S.hidden,a.pkg];put()}));
+ const f=document.createElement('label');f.className='file';f.textContent=L(a.custom?'Afiş ✓':'Afiş');const fi=document.createElement('input');fi.type='file';fi.accept='image/*';fi.setAttribute('aria-label',a.label+' '+L('afişi'));fi.onchange=()=>fi.files[0]&&up('banner',fi.files[0],'&pkg='+a.pkg,'Afiş değişti').then(load);f.append(fi);x.append(f);
+ if(a.custom)x.append(btn('↺',a.label+' '+L('özgün afişe dön'),()=>api('banner/reset','',`&pkg=${a.pkg}`).then(load)));
+ li.append(im,n,x);return li}
+function draw(){const by=Object.fromEntries(S.apps.map(a=>[a.pkg,a]));$('list').replaceChildren(...S.order.map((p,i)=>by[p]&&item(by[p],i)).filter(Boolean))}
+async function load(){S=await(await api('state')).json();$('city').value=S.city;$('nofont').hidden=!S.font;$('notmdb').hidden=!S.tmdb;$('tmdb').placeholder=L(S.tmdb?'Anahtar kayıtlı':'TMDB anahtarı');$('nofont').textContent=L('Kaldır')+': '+S.font;draw()}
+async function up(p,f,q,done){say(L('Gönderiliyor…'));await api(p,f,q);say(L(done))}
+$('wall').onchange=e=>{const f=e.target.files[0];if(f)up('wallpaper',f,'','Arka plan değişti');e.target.value=''};
+$('font').onchange=e=>{const f=e.target.files[0];if(f)up('font',f,'&name='+encodeURIComponent(f.name),'Yazı tipi eklendi').then(load);e.target.value=''};
+$('nofont').onclick=()=>api('font/reset','').then(()=>say(L('Yazı tipi kaldırıldı'))).then(load);
+$('apk').onchange=e=>{const f=e.target.files[0];if(f)up('apk',f,'','Yüklemeyi televizyonda onayla');e.target.value=''};
+$('cityf').onsubmit=e=>{e.preventDefault();api('city',$('city').value||' ').then(()=>say(L('Şehir kaydedildi'))).then(load)};
+$('tmdbf').onsubmit=e=>{e.preventDefault();const v=$('tmdb').value.trim();if(!v)return;api('tmdb',v).then(()=>{$('tmdb').value='';say(L('Anahtar kaydedildi'))}).then(load)};
+$('notmdb').onclick=()=>api('tmdb',' ').then(()=>say(L('Anahtar silindi'))).then(load);
+$('save').onclick=async()=>{const b=await(await api('backup')).blob(),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=L('suare-yedek.json');a.click()};
+$('load').onchange=e=>{const f=e.target.files[0];if(f)up('restore',f,'','Yedek yüklendi').then(load);e.target.value=''};
+load();
+</script></body></html>
