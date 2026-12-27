@@ -36,7 +36,9 @@ What appears in the row depends on your apps. Some share nothing with Android TV
 
 You need Android 7.0 or later. Continue Watching from other apps needs Android 8.0 or later.
 
-1. Download the APK from [Releases](../../releases) and install it on your TV, or use adb:
+1. In the **Downloader** app on your TV, enter the code **4975488**. It always gets the latest version.
+
+   You can also download the APK from [Releases](../../releases), or use adb:
 
    ```sh
    adb connect TV_IP

@@ -36,7 +36,9 @@ Satırda ne göründüğü uygulamalarına bağlı. Bazıları Android TV ile hi
 
 Android 7.0 ve üstü gerekir. Diğer uygulamaların yapımlarını göstermek için Android 8.0 ve üstü gerekir.
 
-1. APK'yı [Releases](../../releases) sayfasından indirip televizyonuna kur ya da adb kullan:
+1. Televizyonundaki **Downloader** uygulamasına **4975488** kodunu yaz. Kod her zaman son sürümü indirir.
+
+   APK'yı [Releases](../../releases) sayfasından da indirebilir ya da adb kullanabilirsin:
 
    ```sh
    adb connect TV_IP
