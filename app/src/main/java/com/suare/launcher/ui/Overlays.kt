@@ -101,8 +101,8 @@ fun ShelfMenu(state: HomeState, o: Overlay.ShelfMenu) {
         Nav(if (o.item.resume) say("Devam Et", "Resume") else say("Aç", "Open"), icon = Icons.Play, at = first) { state.close(); state.launch(o.item) }
         if (o.item.borrowed) Nav(say("Bu Afişi Kullanma", "Don't Use This Poster"), icon = Icons.Image) { state.close(); com.suare.launcher.data.Posters.reject(o.item) }
         Nav(say("Satırdan Kaldır", "Remove from Row"), icon = Icons.X) { state.close(); Shelf.dismiss(o.item) }
-        if (app != null) Nav(say("${app.label} İçeriklerini Gösterme", "Hide Titles from ${app.label}"), icon = Icons.EyeSlash) {
-            state.close(); Settings.update { it.copy(shelfMuted = it.shelfMuted + app.pkg) }
+        if (app != null) Nav(if (o.item.resume) say("${app.label} Burada Görünmesin", "Hide ${app.label} from This Row") else say("${app.label} Keşfet'te Görünmesin", "Hide ${app.label} from Discover"), icon = Icons.EyeSlash) {
+            state.close(); Settings.update { if (o.item.resume) it.copy(shelfMuted = it.shelfMuted + app.pkg) else it.copy(discoverMuted = it.discoverMuted + app.pkg) }
         }
     }
 }

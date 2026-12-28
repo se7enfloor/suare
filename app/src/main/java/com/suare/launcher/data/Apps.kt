@@ -74,7 +74,7 @@ object Apps {
     private val rescan = MutableSharedFlow<Unit>(1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     private val suggested = listOf(
-        "com.nuvio.tv.alpha", "com.nuvio.tv", "com.nuvio.app", "com.stremio.one", "com.netflix.ninja",
+        "com.nuvio.tv.alpha", "com.nuvio.tv", "com.nuvio.app", "app.onetube.tv", "com.stremio.one", "com.netflix.ninja",
         "com.google.android.youtube.tv", "com.teamsmart.videomanager.tv", "com.disney.disneyplus",
         "com.amazon.amazonvideo.livingroom", "com.wbd.stream", "org.jellyfin.androidtv", "com.plexapp.android",
         "org.xbmc.kodi", "org.videolan.vlc", "com.spotify.tv.android",
@@ -150,7 +150,7 @@ object Apps {
             ApplicationInfo.CATEGORY_VIDEO, ApplicationInfo.CATEGORY_AUDIO -> return Category.MEDIA
         }
         val p = info.packageName.lowercase(Locale.ROOT)
-        val media = listOf("nuvio", "netflix", "youtube", "video", "stremio", "kodi", "xbmc", "plex", "jellyfin", "emby",
+        val media = listOf("nuvio", "onetube", "netflix", "youtube", "video", "stremio", "kodi", "xbmc", "plex", "jellyfin", "emby",
             "disney", "player", "tv.plus", "iptv", "spotify", "music", "mubi", "blutv", "exxen", "gain", "tabii", "puhu",
             "twitch", "cinema", "movie", "smarttube", "hbo", "wbd", "tivimate", "appletv")
         return if (media.any { it in p }) Category.MEDIA else Category.OTHER

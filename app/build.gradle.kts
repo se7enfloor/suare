@@ -19,9 +19,10 @@ android {
         applicationId = "com.suare.launcher"
         minSdk = 24
         targetSdk = 35
-        versionCode = 31
-        versionName = "1.0.1"
+        versionCode = 32
+        versionName = "1.0.2"
         // Tek APK: 32 bit TV kutuları (armeabi-v7a) asıl hedef; x86 yalnızca derlenir, cihazda denenmedi.
+        manifestPlaceholders += mapOf("label" to "Suare", "home" to "android.intent.category.HOME")
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64") }
     }
     signingConfigs {
@@ -38,6 +39,14 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+        }
+        // Televizyonda denemek için: asıl Suare'nin yanına ayrı uygulama olarak kurulur, ana ekran adayı olmaz.
+        create("deneme") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".test"
+            versionNameSuffix = "-test"
+            matchingFallbacks += "release"
+            manifestPlaceholders += mapOf("label" to "Suare Test", "home" to "com.suare.launcher.NOT_HOME")
         }
     }
     lint { disable += "RestrictedApi" } // dispatchKeyEvent: AndroidX'in bilinen yanlış uyarısı

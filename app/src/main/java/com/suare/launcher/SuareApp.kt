@@ -20,6 +20,7 @@ import com.suare.launcher.data.History
 import com.suare.launcher.data.Posters
 import com.suare.launcher.data.Settings
 import com.suare.launcher.data.Shelf
+import com.suare.launcher.data.Updates
 import com.suare.launcher.data.Weather
 import com.suare.launcher.system.Sys
 import kotlinx.coroutines.CoroutineScope
@@ -39,6 +40,8 @@ class SuareApp : Application(), SingletonImageLoader.Factory {
         Shelf.init(this)
         Posters.start()
         Weather.init()
+        Updates.init(this)
+        Updates.start(this)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

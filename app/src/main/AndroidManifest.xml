@@ -19,7 +19,7 @@
         android:allowBackup="true"
         android:banner="@drawable/banner"
         android:icon="@mipmap/ic_launcher"
-        android:label="Suare"
+        android:label="${label}"
         android:largeHeap="false"
         android:supportsRtl="false"
         android:theme="@style/Theme.Suare">
@@ -37,7 +37,7 @@
             tools:ignore="DiscouragedApi">
             <intent-filter android:priority="2">
                 <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.HOME" />
+                <category android:name="${home}" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
             <intent-filter>
@@ -74,7 +74,7 @@
             android:name=".system.SuareDream"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
-            android:label="Suare"
+            android:label="${label}"
             android:permission="android.permission.BIND_DREAM_SERVICE">
             <intent-filter>
                 <action android:name="android.service.dreams.DreamService" />

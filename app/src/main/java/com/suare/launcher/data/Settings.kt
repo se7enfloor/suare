@@ -67,7 +67,10 @@ data class Config(
     /** Kullanıcının kendi TMDB anahtarı; yoksa afiş aranmaz */
     val tmdb: String? = null,
     val findPosters: Boolean = true,
+    /** Yapımları İzlemeye Devam Et'te gösterilmeyen uygulamalar */
     val shelfMuted: Set<String> = emptySet(),
+    /** Yapımları Keşfet'te gösterilmeyen uygulamalar */
+    val discoverMuted: Set<String> = emptySet(),
     val dismissed: Set<String> = emptySet(),
 
     val sort: SortMode = SortMode.MANUAL,
@@ -84,6 +87,8 @@ data class Config(
 
     val ambientMinutes: Int = 5,
     val homeKey: Boolean = true,
+    /** Yeni sürümü günde bir kez GitHub'a sor */
+    val updates: Boolean = true,
     /** Tasarım kuşağı; eski ayar dosyalarını yeni arayüze taşımak için. */
     val design: Int = 1,
 ) {
@@ -105,6 +110,8 @@ object Settings : JsonStore<Config>("settings.json", Config.serializer(), Config
         if (value.design < 2) update { it.copy(design = 2, backdrop = TONE, accent = 0, corner = 10, order = (it.dock.orEmpty() + it.order).distinct(), dock = null) }
         // Döşemeler artık geniş afiş; eski dokuzlu düzende küçücük kalırlar.
         if (value.design < 3) update { it.copy(design = 3, columns = if (it.columns == 9) 6 else it.columns) }
+        // İki satırın uygulama listesi ayrıldı; önceden kapatılanlar ikisinde de kapalı kalır.
+        if (value.design < 4) update { it.copy(design = 4, discoverMuted = it.discoverMuted + it.shelfMuted) }
     }
 
     /** "tuz:özet" biçiminde saklanır; amaç çocuk kilidi, kasa değil. */

@@ -7,7 +7,7 @@
 
 Suare, uygulamalarının Android TV ile paylaştığı yapımları tek bir İzlemeye Devam Et satırında toplar. Ekranın rengi, o an seçili olandan gelir. Uygulamaların altta, seçtiğin düzende durur.
 
-Suare'yi diğer projem [Nuvio Alpha](https://github.com/se7enfloor/NuvioAlpha) ile birlikte kullanmak için yaptım. İkisi ayrı uygulama ve Suare onsuz da çalışır, ama birbirlerine iyi uyarlar: Nuvio Alpha'yı Baş Köşe'ye koyduğunda yarım kalan yapımların kendi görselleri ve ilerlemeleriyle satırın başına gelir.
+Suare'yi diğer projem [Nuvio Alpha](https://github.com/se7enfloor/NuvioAlpha) ile birlikte kullanmak için yaptım. İkisi ayrı uygulama ve Suare onsuz da çalışır, ama birbirlerine iyi uyarlar: Nuvio Alpha'yı Baş Köşe'ye koyduğunda logosu satırın başında durur, yarım kalan yapımların da kendi görselleri ve ilerlemeleriyle görünür.
 
 ## Düzenler
 
@@ -27,6 +27,7 @@ Suare'yi diğer projem [Nuvio Alpha](https://github.com/se7enfloor/NuvioAlpha) i
 - **Telefondan Yönet**: QR kodu okutup uygulamaları sırala, arka plan, afiş ve yazı tipi yükle, APK gönder, yedek al
 - Saat, hava ve afişlerle **Ambiyans** ekranı; Android ekran koruyucusu olarak da çalışır
 - PIN kilidi, uygulama gizleme ve zayıf kutular için performans modu
+- **Güncelleme**: Suare günde bir kez GitHub'a bakar, yeni sürüm çıkınca haber verir ve onayınla kurar. İstersen kapatabilirsin
 - Türkçe ve İngilizce
 - Reklam, hesap ve izleme yok
 
@@ -36,7 +37,7 @@ Satırda ne göründüğü uygulamalarına bağlı. Bazıları Android TV ile hi
 
 Android 7.0 ve üstü gerekir. Tek APK, 32 ve 64 bit ARM ile x86'yı kapsar. Android 9 ve 11 yüklü 32 bit ARM kutularda denendi; x86 denenmedi. Diğer uygulamaların yapımlarını göstermek için Android 8.0 ve üstü gerekir.
 
-1. Televizyonundaki **Downloader** uygulamasına **4975488** kodunu yaz. Kod her zaman son sürümü indirir.
+1. Televizyonundaki **Downloader** uygulamasına **4975488** kodunu yaz. Kod her zaman son sürümü indirir. 1.0.2'den eski sürümler güncelleme denetleyemez; 1.0.2'yi bir kez bu yolla kur, ayarların korunur.
 
    APK'yı [Releases](../../releases) sayfasından da indirebilir ya da adb kullanabilirsin:
 

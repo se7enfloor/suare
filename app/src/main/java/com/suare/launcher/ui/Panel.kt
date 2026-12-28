@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -57,12 +58,15 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.suare.launcher.BuildConfig
+import com.suare.launcher.SuareApp
+import com.suare.launcher.data.AppItem
 import com.suare.launcher.data.Apps
 import com.suare.launcher.data.Config
 import com.suare.launcher.data.MediaWatcher
 import com.suare.launcher.data.Settings
 import com.suare.launcher.data.Shelf
 import com.suare.launcher.data.SortMode
+import com.suare.launcher.data.Updates
 import com.suare.launcher.data.Weather
 import com.suare.launcher.system.HomeKeyService
 import com.suare.launcher.system.Sys
@@ -74,11 +78,12 @@ import kotlinx.coroutines.launch
 
 enum class Page(private val tr: String, private val en: String) {
     ROOT("Ayarlar", "Settings"), LOOK("Görünüm", "Appearance"), SHELF("İçerikler", "Content"), APPS("Uygulamalar", "Apps"), HIDDEN("Görünen Uygulamalar", "Visible Apps"),
-    CLOCK("Saat ve Hava", "Clock and Weather"), AMBIENT("Ambiyans", "Ambient"), LOCK("Kilit", "Lock"), SYSTEM("Sistem", "System"), HOME("Ana Ekran Yap", "Set as Home Screen"), ABOUT("Hakkında", "About");
+    RESUMING("İzlemeye Devam Et'te Gösterilenler", "Shown in Continue Watching"), SUGGESTING("Keşfet'te Gösterilenler", "Shown in Discover"),
+    CLOCK("Saat ve Hava", "Clock and Weather"), AMBIENT("Ambiyans", "Ambient"), LOCK("Kilit", "Lock"), SYSTEM("Sistem", "System"), UPDATE("Güncelleme", "Update"), HOME("Ana Ekran Yap", "Set as Home Screen"), ABOUT("Hakkında", "About");
 
     val title get() = say(tr, en)
     /** Geri tuşunun götürdüğü sayfa */
-    val parent get() = when (this) { HIDDEN -> APPS; HOME, ABOUT -> SYSTEM; else -> ROOT }
+    val parent get() = when (this) { HIDDEN -> APPS; RESUMING, SUGGESTING -> SHELF; HOME, ABOUT, UPDATE -> SYSTEM; else -> ROOT }
 }
 
 @Composable
@@ -102,14 +107,17 @@ fun Panel(state: HomeState, initial: Page, onAskPermission: () -> Unit, back: (h
                     when (page) {
                         Page.ROOT -> Root(state, first, from, open)
                         Page.LOOK -> Look(state, first)
-                        Page.SHELF -> ShelfPage(state, first, onAskPermission)
-                        Page.APPS -> AppsPage(state, first, from, open)
+                        Page.SHELF -> ShelfPage(state, first, from, open, onAskPermission)
+                        Page.RESUMING -> ResumingPage(first)
+                        Page.SUGGESTING -> SuggestingPage(first)
+                        Page.APPS -> AppsPage(first, open)
                         Page.HIDDEN -> HiddenPage(first)
                         Page.CLOCK -> ClockPage(first)
                         Page.AMBIENT -> AmbientPage(first)
                         Page.LOCK -> LockPage(state, first)
                         Page.SYSTEM -> SystemPage(first, from, open)
                         Page.HOME -> HomePage(first)
+                        Page.UPDATE -> UpdatePage(first)
                         Page.ABOUT -> About(first)
                     }
                 }
@@ -135,6 +143,7 @@ private fun RowShell(modifier: Modifier, onClick: () -> Unit, content: @Composab
     Row(
         modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.pressable(onClick)
             .clip(shape).background(if (focused) Ink.glow else Color.Transparent)
+            .border(2.dp, if (focused) Ink.text else Color.Transparent, shape) // ışık tek başına uzaktan seçilmiyor
             .heightIn(min = 46.dp).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) { content(focused, if (focused) Ink.text else Ink.rest, if (focused) Ink.soft else Ink.dim) }
@@ -188,7 +197,10 @@ private fun <V> Choice(title: String, options: List<V>, value: V, label: (V) -> 
 private fun Note(text: String) = T(text, Type.label, Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 10.dp), Ink.dim, 14)
 
 @Composable
-private fun Group(text: String) = T(text, Type.label, Modifier.padding(start = 12.dp, top = 14.dp, bottom = 2.dp), Ink.dim)
+private fun Group(text: String) = Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 4.dp)) {
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.line))
+    T(text, Type.head, Modifier.padding(top = 14.dp), Ink.text)
+}
 
 private fun set(f: (Config) -> Config) = Settings.update(f)
 
@@ -218,6 +230,8 @@ private fun ColumnScope.Root(state: HomeState, first: FocusRequester, from: Page
         Spacer(Modifier.width(18.dp))
         T(say("Boş alan ${Sys.gb(free)}", "Free ${Sys.gb(free)}"), Type.label, color = Ink.dim)
     }
+    val update by Updates.state.collectAsStateWithLifecycle()
+    update.found?.let { Nav(say("Güncelleme Var", "Update Available"), it.version, Icons.Download, on(Page.UPDATE)) { open(Page.UPDATE) } }
     Nav(say("Telefondan Yönet", "Manage from Phone"), icon = Icons.DeviceMobile) { state.overlay = Overlay.Phone }
     Nav(say("Görünüm", "Appearance"), null, Icons.Palette, on(Page.LOOK)) { open(Page.LOOK) }
     Nav(Page.SHELF.title, null, Icons.FilmSlate, on(Page.SHELF)) { open(Page.SHELF) }
@@ -234,7 +248,8 @@ private fun Quick(icon: ImageVector, label: String, at: FocusRequester? = null, 
     Column(Modifier.width(60.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier.at(at).onFocusChanged { focused = it.isFocused }.pressable(onClick).size(48.dp)
-                .clip(CircleShape).background(if (focused) Color(0x2EFFFFFF) else Color.Transparent), Alignment.Center,
+                .clip(CircleShape).background(if (focused) Ink.glow else Color.Transparent)
+                .border(2.dp, if (focused) Ink.text else Color.Transparent, CircleShape), Alignment.Center,
         ) { Glyph(icon, 21.dp, if (focused) Ink.text else Ink.rest) }
         T(label, Type.label, Modifier.padding(top = 6.dp), if (focused) Ink.text else Ink.dim)
     }
@@ -255,83 +270,118 @@ private fun Look(state: HomeState, first: FocusRequester) {
 }
 
 @Composable
-private fun ShelfPage(state: HomeState, first: FocusRequester, onAskPermission: () -> Unit) {
+private fun ShelfPage(state: HomeState, first: FocusRequester, from: Page?, open: (Page) -> Unit, onAskPermission: () -> Unit) {
     val c = LocalConfig.current
     val context = LocalContext.current
     val sources by Shelf.sources.collectAsStateWithLifecycle()
     val apps by Apps.list.collectAsStateWithLifecycle()
+    val resuming = resumingApps(apps)
+    val suggesting = suggestingApps(apps, c)
     val main = primaryApp(apps, c)
     val able = spotlightApps(apps, c, sources).let { l -> if (main == null || main in l) l else listOf(main) + l }
-    if (main != null) Choice(say("Baş Köşe", "Spotlight"), able, main, { it.label.take(18) }, first) { v -> set { it.copy(primary = v.pkg) } }
-    Note(say("İzlemeye Devam Et'in başında logosuyla duran tek uygulama. Yarım kalanları önce sıralanır; öteki uygulamalarınki arkasından gelir.", "The one app whose logo opens Continue Watching. Its unfinished titles come first, followed by those of your other apps."))
-    Toggle(say("Keşfet Satırı", "Discover Row"), c.shelfChannels, if (main == null) first else null, note = say("Uygulamaların kendi önerileri", "Suggestions from your apps")) { v -> set { it.copy(shelfChannels = v) } }
+    val top = first.takeIf { from == null }
+
+    if (!Shelf.supported) Note(say("Bu kutunun Android sürümü (7) TV kayıtlarını desteklemiyor. Oynatma takibi yine çalışır.", "This box's Android version (7) doesn't support TV listings. Playback tracking still works."))
+    else if (!Shelf.hasPermission(context)) Nav(say("TV Kayıtlarını Oku", "Read TV Listings"), say("İzin ver", "Allow")) { onAskPermission() }
+
+    Group(say("İzlemeye Devam Et", "Continue Watching"))
+    if (main != null) Choice(say("Baş Köşe", "Spotlight"), able, main, { it.label.take(18) }, top) { v -> set { it.copy(primary = v.pkg) } }
+    Note(say("Satırın başında logosuyla duran uygulama. Yarım kalanlar, hangi uygulamadan olursa olsun son izlenenden başlayarak sıralanır.", "The app whose logo opens the row. Unfinished titles from all apps follow, most recently watched first."))
+    if (resuming.isNotEmpty()) Nav(say("Gösterilen Uygulamalar", "Apps Shown"), "${resuming.count { it.pkg !in c.shelfMuted }} / ${resuming.size}", at = first.takeIf { from == Page.RESUMING }) { open(Page.RESUMING) }
     val tracking = say("Yapımlarını paylaşmayan uygulamalarda kaldığın yeri hatırlar", "Remembers where you left off in apps that don't share their titles")
     if (MediaWatcher.enabled(context)) Toggle(say("Oynatma Takibi", "Playback Tracking"), c.capture, note = tracking) { v -> set { it.copy(capture = v) } }
     else {
         Nav(say("Oynatma Takibi", "Playback Tracking"), say("İzin ver", "Allow")) { set { it.copy(capture = true) }; Sys.notificationAccess(context) }
         Note("$tracking.")
     }
-    if (!Shelf.supported) Note(say("Bu kutunun Android sürümü (7) TV kayıtlarını desteklemiyor. Oynatma takibi yine çalışır.", "This box's Android version (7) doesn't support TV listings. Playback tracking still works."))
-    else if (!Shelf.hasPermission(context)) Nav(say("TV Kayıtlarını Oku", "Read TV Listings"), say("İzin ver", "Allow")) { onAskPermission() }
     val finds = say("Eksik Afişleri Bul", "Find Missing Posters")
     if (c.tmdb == null) {
         Nav(finds, say("Telefondan", "From phone")) { state.overlay = Overlay.Phone }
         Note(say("Dikey afiş vermeyen uygulamaların afişleri TMDB'den tamamlanır. Ücretsiz TMDB anahtarını Telefondan Yönet'e gir.", "Fills in posters from TMDB for apps that don't provide them. Enter your free TMDB key in Manage from Phone."))
     } else Toggle(finds, c.findPosters, note = say("Afişi eksik yapımların adı TMDB'ye sorulur", "Asks TMDB using the names of titles without posters")) { v -> set { it.copy(findPosters = v) } }
-    val rows = sources.mapNotNull { s -> apps.firstOrNull { it.pkg == s } }
-    if (rows.isNotEmpty()) {
-        Group(say("Yapımları Gösterilen Uygulamalar", "Apps Whose Titles Are Shown"))
-        Note(say("Kapattığının film ve dizileri İzlemeye Devam Et'te ve Keşfet'te görünmez. Uygulamanın kendisi ana ekranda kalır.", "Titles from apps you turn off don't appear in Continue Watching or Discover. The app itself stays on the home screen."))
-    }
-    rows.forEach { a -> Toggle(a.label, a.pkg !in c.shelfMuted) { v -> set { it.copy(shelfMuted = if (v) it.shelfMuted - a.pkg else it.shelfMuted + a.pkg) } } }
     if (c.dismissed.isNotEmpty()) Nav(say("Kaldırılan İçerikleri Geri Getir", "Restore Removed Titles"), "${c.dismissed.size}") { set { it.copy(dismissed = emptySet()) } }
+
+    Group(say("Keşfet", "Discover"))
+    Toggle(say("Keşfet Satırı", "Discover Row"), c.shelfChannels, top.takeIf { main == null }, note = say("Uygulamaların kendi önerileri", "Suggestions from your apps")) { v -> set { it.copy(shelfChannels = v) } }
+    if (c.shelfChannels && suggesting.isNotEmpty()) Nav(say("Gösterilen Uygulamalar", "Apps Shown"), "${suggesting.count { it.pkg !in c.discoverMuted }} / ${suggesting.size}", at = first.takeIf { from == Page.SUGGESTING }) { open(Page.SUGGESTING) }
 }
 
-/** Standart düzenin seçenekleri: logolar ve adlar. */
 @Composable
-private fun AppLooks() {
+private fun resumingApps(apps: List<AppItem>): List<AppItem> {
+    val pkgs by Shelf.resumeSources.collectAsStateWithLifecycle()
+    return apps.filter { it.pkg in pkgs }
+}
+
+/** Kendi önerisi olanlar ve İzlemeye Devam Et'te kapatıldığı için kayıtları Keşfet'e geçenler. */
+@Composable
+private fun suggestingApps(apps: List<AppItem>, c: Config): List<AppItem> {
+    val pkgs by Shelf.discoverSources.collectAsStateWithLifecycle()
+    val resuming by Shelf.resumeSources.collectAsStateWithLifecycle()
+    return apps.filter { it.pkg in pkgs || it.pkg in resuming && it.pkg in c.shelfMuted }
+}
+
+@Composable
+private fun ResumingPage(first: FocusRequester) {
     val c = LocalConfig.current
-    Choice(say("Uygulama İkonları", "App Icons"), listOf(false, true), c.faces, { if (it) "Suare" else say("Standart", "Standard") }) { v -> set { it.copy(faces = v) } }
-    Note(if (c.faces) say("Radyo ve Tüp'teki ikonlar; ikonu olmayan uygulamanın adı yazılır.", "The icons from Radio and Tube; apps without one show their name.") else say("Uygulamaların kendi afişleri.", "The apps' own banners."))
-    Toggle(say("Uygulama Adları", "App Names"), c.appNames != 0, note = say("Adlar ikonların altında yazar", "Names are shown below the icons")) { v -> set { it.copy(appNames = if (v) 2 else 0) } }
+    val apps by Apps.list.collectAsStateWithLifecycle()
+    Note(say("Kapattığının yarım kalan yapımları bu satırda görünmez. Kendi önerisi yoksa (YouTube gibi) yapımları Keşfet'e geçer.", "Unfinished titles from apps you turn off leave this row. If the app has no suggestions of its own (like YouTube), they move to Discover."))
+    resumingApps(apps).forEachIndexed { i, a -> Toggle(a.label, a.pkg !in c.shelfMuted, first.takeIf { i == 0 }) { v -> set { it.copy(shelfMuted = if (v) it.shelfMuted - a.pkg else it.shelfMuted + a.pkg) } } }
+}
+
+@Composable
+private fun SuggestingPage(first: FocusRequester) {
+    val c = LocalConfig.current
+    val apps by Apps.list.collectAsStateWithLifecycle()
+    Note(say("Kapattığın uygulamanın önerileri Keşfet'te görünmez. İzlemeye Devam Et etkilenmez.", "Suggestions from apps you turn off don't appear in Discover. Continue Watching isn't affected."))
+    suggestingApps(apps, c).forEachIndexed { i, a -> Toggle(a.label, a.pkg !in c.discoverMuted, first.takeIf { i == 0 }) { v -> set { it.copy(discoverMuted = if (v) it.discoverMuted - a.pkg else it.discoverMuted + a.pkg) } } }
 }
 
 private fun layoutName(i: Int) = when (i) { 0 -> say("Standart", "Standard"); 1 -> say("Radyo", "Radio"); else -> say("Tüp", "Tube") }
 
-/** Kurulu bir ikon paketini bütün uygulamalara birden uygular; üç düzende de geçerlidir. */
+private const val OWN = "own"
+private const val SUARE = "suare"
+
+/** Bütün uygulamaların ikonu tek yerden: kendi afişleri (yalnızca Standart düzende), Suare ikonları ya da kurulu bir ikon paketi. */
 @Composable
-private fun PackChoice(state: HomeState) {
+private fun IconChoice() {
     val c = LocalConfig.current
     val context = LocalContext.current
     val packs by produceState<List<IconPack.Info>?>(null) { value = withContext(Dispatchers.IO) { IconPack.installed(context) } }
-    val found = packs ?: return
-    val name = say("İkon Paketi", "Icon Pack")
-    if (found.isEmpty()) {
-        Nav(name, say("Telefondan", "From phone")) { state.overlay = Overlay.Phone }
-        Note(say("Kurulu ikon paketi yok. Google Play'den kur ya da telefondan APK olarak gönder; sonra burada seçilir.", "No icon packs installed. Get one from Google Play or send its APK from your phone, then choose it here."))
-        return
+    val found = packs.orEmpty()
+    val now = c.pack ?: if (c.strip || c.faces) SUARE else OWN
+    // Paket listesi okunana dek ya da paket kaldırılmışsa seçili olan yine listede durur.
+    val options = (listOfNotNull(OWN.takeIf { !c.strip }, SUARE) + found.map { it.pkg } + now).distinct()
+    Choice(say("Uygulama İkonları", "App Icons"), options, now, { v ->
+        when (v) { OWN -> say("Standart", "Standard"); SUARE -> "Suare"; else -> found.firstOrNull { it.pkg == v }?.label?.take(18) ?: say("İkon paketi", "Icon pack") }
+    }) { v ->
+        set { if (v == OWN || v == SUARE) it.copy(pack = null, faces = if (it.strip) it.faces else v == SUARE) else it.copy(pack = v) }
+        Apps.restyle()
     }
-    Choice(name, listOf(null) + found.map { it.pkg }, c.pack, { p -> found.firstOrNull { it.pkg == p }?.label?.take(18) ?: say("Yok", "None") }) { v -> set { it.copy(pack = v) }; Apps.restyle() }
-    if (c.pack != null) Note(say("Pakette olmayan uygulamalar kendi ikonunda kalır. Tek tek seçtiğin ikonlar değişmez.", "Apps missing from the pack keep their own icon. Icons you chose one by one don't change."))
+    Note(when (now) {
+        OWN -> say("Uygulamaların kendi afişleri.", "The apps' own banners.")
+        SUARE -> say("Suare'nin çizimleri; ikonu olmayan uygulamanın adı yazılır.", "Suare's own drawings; apps without one show their name.")
+        else -> say("Pakette olmayan uygulamalar kendi ikonunda kalır. Tek tek seçtiğin ikonlar değişmez.", "Apps missing from the pack keep their own icon. Icons you chose one by one don't change.")
+    } + if (packs != null && found.isEmpty()) say(" Kurduğun ikon paketleri de burada çıkar.", " Icon packs you install also appear here.") else "")
 }
 
 @Composable
-private fun AppsPage(state: HomeState, first: FocusRequester, from: Page?, open: (Page) -> Unit) {
+private fun AppsPage(first: FocusRequester, open: (Page) -> Unit) {
     val c = LocalConfig.current
-    Choice(say("Sıralama", "Sort Order"), SortMode.entries, c.sort, { it.label }, first.takeIf { from == null }) { v -> set { it.copy(sort = v) } }
-    Choice(say("Satırda Uygulama", "Apps per Row"), (5..9).toList(), c.columns, { "$it" }) { v -> set { it.copy(columns = v) } }
+    val apps by Apps.list.collectAsStateWithLifecycle()
+    Nav(Page.HIDDEN.title, "${apps.count { it.pkg !in c.hidden }} / ${apps.size}", at = first) { open(Page.HIDDEN) }
+    Choice(say("Sıralama", "Sort Order"), SortMode.entries, c.sort, { it.label }) { v -> set { it.copy(sort = v) } }
+    Note(say("Bir uygulamayı taşımak, ikonunu değiştirmek, gizlemek veya kilitlemek için üzerinde Tamam tuşunu basılı tut.", "To move, hide or lock an app or change its icon, press and hold OK on it."))
+
+    Group(say("Düzen ve İkonlar", "Layout and Icons"))
     Choice(say("Düzen", "Layout"), listOf(0, 1, 2), if (c.dial) 1 else if (c.tube) 2 else 0, ::layoutName) { v -> set { it.copy(dial = v == 1, tube = v == 2) } }
-    if (c.dial) { if (c.pack == null) Note(say("Radyo kendi ikonlarını kullanır; ikonu olmayan uygulamanın adı panele yazılır.", "The radio uses its own icons; apps without one show their name on the panel.")) }
-    else if (c.tube) {
-        if (c.pack == null) Note(say("Tüp kendi ikonlarını kullanır; ikonu olmayan uygulamanın adı tuşun üstüne yazılır.", "The tube uses its own icons; apps without one show their name on the key."))
+    IconChoice()
+    if (c.tube) {
         Choice(say("Karlı Ekran", "TV Static"), listOf(0, 1, 2), c.snow, { when (it) { 0 -> say("Kapalı", "Off"); 1 -> say("Hafif", "Light"); else -> say("Yoğun", "Heavy") } }) { v -> set { it.copy(snow = v) } }
         Note(say("İçerik vermeyen uygulamalarda ekran, yayın çekmiyormuş gibi karlanır.", "Apps that don't share titles show static, as if there were no signal."))
+    } else if (!c.dial) {
+        Choice(say("Satırda Uygulama", "Apps per Row"), (5..9).toList(), c.columns, { "$it" }) { v -> set { it.copy(columns = v) } }
+        Toggle(say("Uygulama Adları", "App Names"), c.appNames != 0, note = say("Seçili uygulamanın adı altta yazar", "Shows the selected app's name below")) { v -> set { it.copy(appNames = if (v) 2 else 0) } }
     }
-    else AppLooks()
-    PackChoice(state)
-    val apps by Apps.list.collectAsStateWithLifecycle()
-    Nav(Page.HIDDEN.title, "${apps.count { it.pkg !in c.hidden }} / ${apps.size}", at = first.takeIf { from == Page.HIDDEN }) { open(Page.HIDDEN) }
-    Note(say("Bir uygulamayı taşımak, ikonunu değiştirmek, gizlemek veya kilitlemek için üzerinde Tamam tuşunu basılı tut.", "To move, hide or lock an app or change its icon, press and hold OK on it."))
 }
 
 @Composable
@@ -409,6 +459,8 @@ private fun SystemPage(first: FocusRequester, from: Page?, open: (Page) -> Unit)
     Toggle(say("Performans Modu", "Performance Mode"), c.performance, note = say("Animasyonları kapatır, zayıf kutular için", "Turns off animations, for slower boxes")) { v -> set { it.copy(performance = v) } }
     Nav(say("Ana Ekran Yap", "Set as Home Screen"), if (Sys.isDefaultHome(context)) say("Etkin", "Active") else null, at = first.takeIf { from == Page.HOME }) { open(Page.HOME) }
     Nav(say("Android Ayarları", "Android Settings")) { Sys.settings(context) }
+    val update by Updates.state.collectAsStateWithLifecycle()
+    Nav(Page.UPDATE.title, update.found?.version ?: say("Güncel", "Up to date").takeIf { update.last > 0 }, at = first.takeIf { from == Page.UPDATE }) { open(Page.UPDATE) }
     Nav(say("Hakkında", "About"), BuildConfig.VERSION_NAME, at = first.takeIf { from == Page.ABOUT }) { open(Page.ABOUT) }
 }
 
@@ -425,8 +477,32 @@ private fun HomePage(first: FocusRequester) {
 }
 
 @Composable
+private fun UpdatePage(first: FocusRequester) {
+    val c = LocalConfig.current
+    val update by Updates.state.collectAsStateWithLifecycle()
+    val step by Updates.step.collectAsStateWithLifecycle()
+    val percent by Updates.percent.collectAsStateWithLifecycle()
+    var reached by remember { mutableStateOf(true) }
+    val found = update.found
+    // İndirme, panel kapansa da sürsün.
+    if (found != null) {
+        Nav(say("Suare ${found.version} Sürümünü Kur", "Install Suare ${found.version}"), if (step == Updates.Step.LOADING) "%$percent".let { say(it, "$percent%") } else null, Icons.Download, first) { SuareApp.scope.launch { Updates.install(found) } }
+        Note(when (step) {
+            Updates.Step.LOADING -> say("İndiriliyor. Bitince Android kurulum onayı ister.", "Downloading. Android will ask you to confirm the installation.")
+            Updates.Step.FAILED -> say("İndirilemedi. Bağlantını ve boş alanı kontrol edip yeniden dene.", "Download failed. Check your connection and free space, then try again.")
+            else -> say("Ayarların korunur. Şu anki sürüm: ${BuildConfig.VERSION_NAME}", "Your settings are kept. Current version: ${BuildConfig.VERSION_NAME}")
+        })
+        if (found.notes.isNotEmpty()) { Group(say("Yenilikler", "What's New")); Note(found.notes) }
+    } else {
+        Nav(say("Şimdi Denetle", "Check Now"), if (step == Updates.Step.CHECKING) say("Bakılıyor…", "Checking…") else BuildConfig.VERSION_NAME, at = first) { SuareApp.scope.launch { reached = Updates.check() } }
+        Note(if (!reached) say("Şu an bakılamadı. Bağlantını kontrol edip yeniden dene.", "Couldn't check right now. Check your connection and try again.") else if (update.last > 0) say("Suare güncel.", "Suare is up to date.") else say("Henüz denetlenmedi.", "Not checked yet."))
+    }
+    Toggle(say("Kendiliğinden Denetle", "Check Automatically"), c.updates, note = say("Yeni sürüm günde bir kez GitHub'a sorulur; onaylamadan kurulmaz", "Asks GitHub for a new version once a day; nothing installs without your approval")) { v -> set { it.copy(updates = v) } }
+}
+
+@Composable
 private fun About(first: FocusRequester) {
     Nav("Suare ${BuildConfig.VERSION_NAME}", at = first) { }
-    Note(say("Reklam, hesap ve izleme yok. İnternete yalnızca afişleri yüklemek ve şehir seçtiysen hava durumunu almak için bağlanır. TMDB anahtarı girdiysen afişi eksik yapımların adını TMDB'ye sorar.", "No ads, accounts or tracking. It connects to the internet only to load posters and, if you chose a city, to get the weather. If you entered a TMDB key, it sends TMDB the names of titles without posters."))
+    Note(say("Reklam, hesap ve izleme yok. İnternete yalnızca afişleri yüklemek, yeni sürüme bakmak (GitHub) ve şehir seçtiysen hava durumunu almak için bağlanır. TMDB anahtarı girdiysen afişi eksik yapımların adını TMDB'ye sorar.", "No ads, accounts or tracking. It connects to the internet only to load posters, to check for a new version (GitHub) and, if you chose a city, to get the weather. If you entered a TMDB key, it sends TMDB the names of titles without posters."))
     Note(say("Yazı tipleri: Figtree, Funnel Display (OFL). Simgeler: Phosphor (MIT). Hava durumu: Open-Meteo (CC BY 4.0). Bu ürün TMDB API'sini kullanır; TMDB tarafından desteklenmez ya da onaylanmaz.", "Fonts: Figtree, Funnel Display (OFL). Icons: Phosphor (MIT). Weather: Open-Meteo (CC BY 4.0). This product uses the TMDB API but is not endorsed or certified by TMDB."))
 }

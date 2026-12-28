@@ -7,7 +7,7 @@
 
 Suare collects the titles your apps share with Android TV and shows them in one Continue Watching row. The room takes its color from whatever is in focus. Your apps sit below, in the layout you choose.
 
-I built it to use with my other project, [Nuvio Alpha](https://github.com/se7enfloor/NuvioAlpha). The two are separate apps and Suare works without it, but they fit together well: put Nuvio Alpha in the Spotlight and its unfinished titles open the row, with their own artwork and progress.
+I built it to use with my other project, [Nuvio Alpha](https://github.com/se7enfloor/NuvioAlpha). The two are separate apps and Suare works without it, but they fit together well: put Nuvio Alpha in the Spotlight and its logo opens the row, while its unfinished titles appear with their own artwork and progress.
 
 ## Layouts
 
@@ -27,6 +27,7 @@ The third layout, Standard, is the grid in the first recording.
 - **Manage from Phone**: scan a QR code to reorder apps, upload backgrounds, posters and fonts, send an APK or make a backup
 - **Ambient** screen with the clock, weather and artwork, also available as the Android screen saver
 - PIN lock, hidden apps, and a performance mode for slower boxes
+- **Updates**: Suare checks GitHub once a day, tells you when a new version is out and installs it after you approve. You can turn this off
 - English and Turkish
 - No ads, accounts or tracking
 
@@ -36,7 +37,7 @@ What appears in the row depends on your apps. Some share nothing with Android TV
 
 You need Android 7.0 or later. One APK covers ARM and x86, 32-bit and 64-bit. It has been tested on 32-bit ARM boxes with Android 9 and 11; x86 is untested. Continue Watching from other apps needs Android 8.0 or later.
 
-1. In the **Downloader** app on your TV, enter the code **4975488**. It always gets the latest version.
+1. In the **Downloader** app on your TV, enter the code **4975488**. It always gets the latest version. Versions before 1.0.2 can't check for updates, so install 1.0.2 this way once; your settings are kept.
 
    You can also download the APK from [Releases](../../releases), or use adb:
 

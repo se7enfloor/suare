@@ -82,6 +82,7 @@ import com.suare.launcher.data.ShelfItem
 import com.suare.launcher.data.BLUR
 import com.suare.launcher.data.HAZE
 import com.suare.launcher.data.TONE
+import com.suare.launcher.data.Updates
 import com.suare.launcher.data.Weather
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -129,11 +130,8 @@ private const val SMALL = .62f
 internal const val CLOSED_W = RESUME_H * 2 / 3
 /** Kapalı kartta yapım logosunun sığdığı kutu: açık satırda ve film şeridinde */
 internal val MARKS = listOf(130f to 52f, 74f to 26f)
-private const val GRID_ROWS = 3
 /** Suare ikonlarıyla satırın boyu */
 private const val FACE_H = 66f
-/** Kutuların altındaki uygulama adının payı */
-private const val TAG = 20f
 /** Kadran: panelin yeri ve boyu, kapalı boyu, istasyon aralığı, düğmenin çapı */
 private const val DIAL_Y = 172f
 /** Cihazın penceresi: kenardan payı ve içindeki kareler */
@@ -159,11 +157,8 @@ private const val TUBE_W = TUBE_H * 16 / 9
 private const val SET_W = TUBE_W + RIM * 2
 private const val KEYS_H = 64f
 private const val TUBE_ALL = SET_H + 10f + KEYS_H
-/** Standart düzende döşemelerin panelin kenarına uzaklığı ve bölümün inebileceği en alt nokta */
+/** Standart düzende döşemelerin panelin kenarına uzaklığı */
 private const val PAD = 12f
-private const val GRID_END = 524f
-/** Açık bölümün altında kalan boşluk buraya kadar kullanılır: önce satır araları açılır, sonra panel aşağı iner */
-private const val GRID_FLOOR = 514f
 /** Tıklama kaydında yapım kartlarını uygulamalardan ayırır */
 private const val CARD_HIT = 1000
 const val PANEL_W = 372f
@@ -203,6 +198,7 @@ fun Home(state: HomeState, tones: ToneState, onAskPermission: () -> Unit, permis
                 if (ask) add(Slice.Ask)
                 resume.sortedByDescending { it.pkg == primary?.pkg }
                     .distinctBy { it.title.lowercase() to it.subtitle } // iki uygulama aynı yapımı bildirebilir; baş köşeninki kalır
+                    .sortedByDescending { it.time } // hangi uygulamadan olursa olsun en son izlenen önde
                     .take(30).forEach { add(Slice.Content(it)) }
             },
             // Uygulamaları sırayla karıştır ki tek kaynak bölümü doldurmasın.
@@ -357,8 +353,10 @@ fun Home(state: HomeState, tones: ToneState, onAskPermission: () -> Unit, permis
     } ?: tones.target
     LaunchedEffect(target) { tones.go(target, config.performance) }
 
+    val update by Updates.state.collectAsStateWithLifecycle()
     val top = buildList {
         playing?.let { p -> add(TopItem(if (p.playing) Icons.Pause else Icons.Play, p.title) { p.toggle() }) }
+        update.found?.let { add(TopItem(Icons.Download, say("Güncelleme var", "Update available")) { state.openPanel(Page.UPDATE) }) }
         add(TopItem(Icons.SlidersHorizontal, say("Ayarlar", "Settings")) { state.openPanel() })
     }
     LaunchedEffect(top.size) { state.topCount = top.size }
@@ -523,11 +521,11 @@ private class Stage(private val measurer: TextMeasurer) {
     }
 
     /**
-     * Afişin üstüne ad yazılmayacak mı? Temiz görseli ve ayrı logoyu yalnızca Nuvio Alpha verir; diğer uygulamaların
+     * Afişin üstüne ad yazılmayacak mı? Temiz görseli ve ayrı logoyu yalnızca Nuvio Alpha ve Nuvio One verir; diğer uygulamaların
      * afişinde ad zaten görselin içindedir, onlara karışılmaz. Görseli hiç yüklenmeyende ad yine yazılır.
      */
     private fun printed(item: ShelfItem) =
-        item.art != null && (!item.pkg.startsWith("com.nuvio.tv.alpha") || !item.resume && item.backdrop == null)
+        item.art != null && (!item.pkg.startsWith("com.nuvio.tv.alpha") && item.pkg != "app.onetube.tv" || !item.resume && item.backdrop == null)
 
     private fun titleStyle(item: ShelfItem) = if (item.title.length > 26) Type.title else Type.hero
 
@@ -567,18 +565,16 @@ private class Stage(private val measurer: TextMeasurer) {
     fun scene(d: DrawScope, s: HomeState, art: Map<String, AppArt>, store: SliceStore, lock: VectorPainter, primary: String?, side: Float, captioned: ShelfItem?, caption: Float) = with(d) {
         icons = art
         val z = s.zonePos.value
-        val a0 = near(0, z); val a1 = near(1, z); val a2 = near(2, z)
+        val a1 = near(1, z); val a2 = near(2, z)
+        // Standart düzende uygulamalara inince sahne hiç değişmez; İzlemeye Devam Et yalnızca Keşfet açılınca küçülür.
+        val a0 = if (config.strip) near(0, z) else 1f - a2
         val open = s.opening.value
         val quiet = 1f - open
         val show = s.reveal.value
         val width = size.width / u - PANEL_W * side
 
         val th = if (config.faces || config.strip) FACE_H else tileH(width, s.columns)
-        // Adlar yalnızca standart düzende ve bölüm açıkken, ikonların altındadır
-        val names = if (config.appNames != 0 && !config.strip) TAG else 0f
-        val tag = names * a1
-        val sag = if (config.faces) (FACE_H - 44f) / 2 * tag / TAG else 0f // ikonun üstündeki boşluk kadarı son adın altında da kalsın
-        val airy = ((FLOOR - TOP - STRIP_H - th - tag - LABEL - DISCOVER_H) / 2).coerceIn(12f, 30f)
+        val airy = ((FLOOR - TOP - STRIP_H - th - LABEL - DISCOVER_H) / 2).coerceIn(12f, 30f)
         val between = mix(BETWEEN, airy, a2)
         var y = TOP
         // Yapımın hangi uygulamadan geldiği afişin üstünde değil burada yazar; afiş temiz kalır, bilgi hep aynı yerdedir.
@@ -591,10 +587,6 @@ private class Stage(private val measurer: TextMeasurer) {
         y += h0 + between
 
         val rows = ceil(s.apps.size / s.columns.toFloat()).toInt()
-        val seen = min(rows, min(GRID_ROWS, ((GRID_END - TOP - STRIP_H - BETWEEN - LABEL - PAD * 2 + GAP) / (th + names + GAP)).toInt())).coerceAtLeast(1)
-        val spare = if (config.strip) 0f else (GRID_FLOOR - TOP - STRIP_H - BETWEEN - seen * (th + names + GAP) + GAP - PAD * 2 - (if (config.faces) (FACE_H - 44f) / 2 * names / TAG else 0f)).coerceAtLeast(0f)
-        val air = if (seen > 1) min(8f, spare * .75f / (seen - 1)) else 0f
-        y += min(10f, spare - air * (seen - 1)) * a1
         val hint = if (s.moving != null) say("Yerini seç, Tamam ile bırak", "Choose a spot, press OK to drop") else null
         if (config.strip) {
             label(hint ?: say("Uygulamalar", "Apps"), null, y, a1, quiet * show, width)
@@ -603,11 +595,11 @@ private class Stage(private val measurer: TextMeasurer) {
         val h1 = when {
             config.dial -> mix(DIAL_REST, DIAL_Y + DIAL_H, a1)
             config.tube -> mix(DIAL_REST, TUBE_ALL, a1)
-            else -> mix(1f, seen.toFloat(), a1) * (th + tag + GAP + air * a1) - GAP - air * a1 + PAD * 2 + sag
+            else -> th + PAD * 2 // pencere sabittir, içindeki satırlar kayar
         }
         if (config.dial) dial(s, y, h1, a1, width, art, store, lock, primary, show, open)
         else if (config.tube) tube(s, y, h1, a1, width, art, store, lock, primary, show, open)
-        else grid(s, y, h1, th, tag, sag, air * a1, a1, width, rows, seen, art, lock, show, open)
+        else grid(s, y, h1, th, a1, width, rows, art, lock, show, open)
         if (hint != null && !config.strip) label(hint, null, y + h1 + 8f, a1, quiet * show, width)
         y += h1 + between
 
@@ -1058,22 +1050,21 @@ private class Stage(private val measurer: TextMeasurer) {
         drawRoundRect(Brush.verticalGradient(listOf(panel.copy(alpha = .50f), panel.copy(alpha = .26f)), b.top, b.bottom), Offset(b.left, b.top), Size(b.width(), b.height()), CornerRadius(radius, radius), alpha = a.coerceIn(0f, 1f))
     }
 
-    private fun DrawScope.grid(s: HomeState, y: Float, h: Float, th: Float, tag: Float, sag: Float, air: Float, active: Float, width: Float, rows: Int, seen: Int, art: Map<String, AppArt>, lock: VectorPainter, show: Float, opening: Float) {
+    private fun DrawScope.grid(s: HomeState, y: Float, h: Float, th: Float, active: Float, width: Float, rows: Int, art: Map<String, AppArt>, lock: VectorPainter, show: Float, opening: Float) {
         val cols = s.columns
         if (s.apps.isEmpty()) return
         val row = s.rowPos.value
-        // Satırlar hep tam görünür; odağın altında bir satır daha varsa o da gözükür.
-        val scroll = mix(row, (row - (seen - 2).coerceAtLeast(0)).coerceIn(0f, (rows - seen).coerceAtLeast(0).toFloat()), active)
+        val scroll = row // pencerede hep tek satır durur
         val left = LEAD + PAD
         val w = (width - left * 2 - GAP * (cols - 1)) / cols // yerler sabittir; odak komşuları itmez
-        val pitch = th + tag + GAP + air
+        val pitch = th + GAP + 6f // kayarken komşu satır pencerenin payına taşmasın
         val live = ramp(active, .35f, 1f)
         val quiet = show * (1f - opening)
         sheet(RectF(LEAD * u, y * u, (width - LEAD) * u, (y + h) * u), quiet)
-        clipRect(LEAD * u, (y + PAD - 7f) * u, (width - LEAD) * u, (y + h - PAD - sag + 7f) * u) {
+        clipRect(LEAD * u, (y + PAD - 7f) * u, (width - LEAD) * u, (y + h - PAD + 7f) * u) {
             for (r in floor(scroll).toInt().coerceAtLeast(0)..min(rows - 1, ceil(scroll + h / pitch).toInt())) {
                 val ry = y + PAD + (r - scroll) * pitch
-                if (ry > y + h || ry + th + tag < y) continue
+                if (ry > y + h || ry + th < y) continue
                 val on = near(r, row) * ramp(active, .3f, 1f)
                 for (c in 0 until cols) {
                     val i = r * cols + c
@@ -1083,14 +1074,19 @@ private class Stage(private val measurer: TextMeasurer) {
                     val b = RectF(x * u, ry * u, (x + w) * u, (ry + th) * u)
                     if (opening == 0f) hits += Hit(RectF(b), Zone.APPS, i)
                     if (opening > 0f && s.zone == Zone.APPS && i == s.appAt) { expand(app, art[app.pkg], b, opening); continue }
-                    if (flat(app)) face(app, b, o, live, quiet, s, lock, tag)
+                    if (flat(app)) face(app, b, o, live, quiet, s, lock)
                     else appTile(app, art[app.pkg], b, o, quiet * mix(.9f, mix(.8f, 1f, o), active), s, lock)
-                    if (tag > 0f && !(flat(app) && mark(app.pkg) == null)) { // adı zaten yazan ikonsuz uygulamada yinelenmez
-                        val t = layout(app.label, Type.label, w * u)
-                        put(t, b.centerX() - t.size.width / 2f, b.bottom + 4 * u, Ink.text, quiet * ramp(active, .5f, 1f) * mix(.6f, 1f, o))
-                    }
                 }
             }
+        }
+        // Pencere büyümesin diye yalnızca seçilenin adı, pencerenin hemen altında yazar.
+        if (config.appNames == 0 || s.moving != null || live < .01f) return
+        for (r in floor(row).toInt().coerceAtLeast(0)..min(rows - 1, ceil(row).toInt())) for (c in 0 until cols) {
+            val app = s.apps.getOrNull(r * cols + c) ?: break
+            val o = near(c, s.colPos.value) * near(r, row) * live
+            if (o < .01f || flat(app) && mark(app.pkg) == null) continue // adı zaten yazan ikonsuz uygulamada yinelenmez
+            val t = layout(app.label, Type.label, 240 * u)
+            put(t, (left + c * (w + GAP) + w / 2) * u - t.size.width / 2f, (y + h + 6f) * u, Ink.text, quiet * o)
         }
     }
 
@@ -1111,13 +1107,13 @@ private class Stage(private val measurer: TextMeasurer) {
     }
 
     /** Panele basılı Suare ikonu; ikonu yoksa adı. Seçilen renklenir ve altında lambası yanar. */
-    private fun DrawScope.face(app: AppItem, b: RectF, o: Float, live: Float, quiet: Float, s: HomeState, lock: VectorPainter, tag: Float) {
+    private fun DrawScope.face(app: AppItem, b: RectF, o: Float, live: Float, quiet: Float, s: HomeState, lock: VectorPainter) {
         val cx = b.centerX() / u; val cy = b.centerY() / u - 3f * live - if (s.moving == app.pkg) 5f else 0f
         val a = quiet * mix(1f, mix(.62f, 1f, o), live)
         val f = mark(app.pkg)
-        val base = min(40f, b.height() / u * .62f)
+        val base = min(min(40f, b.height() / u * .62f), b.width() / u * .6f) // dar satırda komşusuna binmesin
         if (f != null) print(f, cx, cy, base * mix(1f, mix(.95f, 1.12f, o), live), Ink.text, mix(1f, o, live), a)
-        else layout(app.label, Type.label.copy(textAlign = TextAlign.Center), b.width() - 12 * u, 2).let { put(it, cx * u - it.size.width / 2f, (cy + tag / 2) * u - it.size.height / 2f, Ink.text, a) }
+        else layout(app.label, Type.label.copy(textAlign = TextAlign.Center), b.width() - 12 * u, 2).let { put(it, cx * u - it.size.width / 2f, cy * u - it.size.height / 2f, Ink.text, a) }
         if (o > .01f) {
             box.set(b.centerX() - 11 * u, b.bottom - 5 * u, b.centerX() + 11 * u, b.bottom - 2 * u)
             block(box, 1.5f * u, f?.let(::vivid) ?: tone.accent, quiet * o)
@@ -1182,8 +1178,10 @@ private class Stage(private val measurer: TextMeasurer) {
     }
 
     /** Kapalı satırda [c]. ikonun yeri; standart düzenin sütunlarıyla aynıdır. */
+    private fun cell(width: Float) = (width - (LEAD + PAD) * 2 - GAP * (config.columns - 1)) / config.columns
+    private fun restSize(width: Float) = min(40f, cell(width) * .6f)
     private fun resting(c: Int, width: Float): Float {
-        val w = (width - (LEAD + PAD) * 2 - GAP * (config.columns - 1)) / config.columns
+        val w = cell(width)
         return LEAD + PAD + c * (w + GAP) + w / 2
     }
 
@@ -1276,7 +1274,7 @@ private class Stage(private val measurer: TextMeasurer) {
                 if (opening == 0f && here > .5f) hits += Hit(RectF((x - DIAL_PITCH / 2) * u, b.top, (x + DIAL_PITCH / 2) * u, b.bottom), Zone.APPS, i)
                 val a = quiet * here * more * edge * mix(1f, mix(.62f, 1f, o), live)
                 val f = mark(app.pkg)
-                if (f != null) print(f, x, iconY + shift + lift, mix(40f, mix(38f, 46f, o), live), ink, mix(1f, o, live), a)
+                if (f != null) print(f, x, iconY + shift + lift, mix(restSize(width), mix(38f, 46f, o), live), ink, mix(1f, o, live), a)
                 else {
                     val t = layout(app.label, Type.label, (DIAL_PITCH - 10f) * u, 2)
                     put(t, x * u - t.size.width / 2f, (iconY + shift + lift) * u - t.size.height / 2f, ink, a)
@@ -1453,7 +1451,7 @@ private class Stage(private val measurer: TextMeasurer) {
                 if (c > 0) bar(x - TUBE_PITCH / 2, y0 + 16f, y + h - 16f, 1f, ink, quiet * live * edge * .12f)
                 val a = quiet * here * more * edge * mix(1f, mix(.62f, 1f, o), live)
                 val f = mark(it.pkg)
-                if (f != null) print(f, x, iconY + shift + lift, mix(40f, mix(32f, 38f, o), live), ink, mix(1f, o, live), a)
+                if (f != null) print(f, x, iconY + shift + lift, mix(restSize(width), mix(32f, 38f, o), live), ink, mix(1f, o, live), a)
                 else {
                     val t = layout(it.label, Type.label.copy(textAlign = TextAlign.Center), (TUBE_PITCH - 14f) * u, 2)
                     put(t, x * u - t.size.width / 2f, (iconY + shift + lift) * u - t.size.height / 2f, ink, a)

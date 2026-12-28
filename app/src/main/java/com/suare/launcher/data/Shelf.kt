@@ -15,15 +15,14 @@ import android.util.Log
 import androidx.compose.runtime.Immutable
 import com.suare.launcher.SuareApp
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Immutable
@@ -77,13 +76,15 @@ object Shelf {
 
     /** Sessize alınmış olsa bile içerik yayınlayan bütün paketler (ayar listesi için). */
     val sources = MutableStateFlow<Set<String>>(emptySet())
+    /** Yarım kalan yapım bildirenler ve kendi önerisi olanlar */
+    val resumeSources = MutableStateFlow<Set<String>>(emptySet())
+    val discoverSources = MutableStateFlow<Set<String>>(emptySet())
 
     fun hasPermission(c: Context = context) =
         c.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
 
     val supported get() = Build.VERSION.SDK_INT >= 26
 
-    @OptIn(FlowPreview::class)
     fun init(ctx: Context) {
         context = ctx
         items = combine(published, History.state, Settings.state, Posters.state) { pub, hist, cfg, posters ->
@@ -92,8 +93,12 @@ object Shelf {
             val captured = if (cfg.capture) hist.sessions.filter { it.pkg !in publishers }.map { it.toItem() } else emptyList()
             val all = pub + captured
             sources.value = all.map { it.pkg }.toSet()
-            all.filter {
-                it.pkg !in cfg.shelfMuted && it.pkg !in cfg.hidden && it.pkg !in cfg.locked &&
+            resumeSources.value = all.filter { it.resume }.map { it.pkg }.toSet()
+            val suggesting = all.filter { !it.resume }.map { it.pkg }.toSet()
+            discoverSources.value = suggesting
+            // Kendi önerisi olmayan uygulama (ör. YouTube) İzlemeye Devam Et'te kapatılınca kayıtları Keşfet'e geçer.
+            all.map { if (it.resume && it.pkg in cfg.shelfMuted && it.pkg !in suggesting) it.copy(resume = false) else it }.filter {
+                it.pkg !in (if (it.resume) cfg.shelfMuted else cfg.discoverMuted) && it.pkg !in cfg.hidden && it.pkg !in cfg.locked &&
                     dismissKey(it) !in cfg.dismissed
             }.map { Posters.dress(it, posters, cfg) }.sortedWith(compareByDescending<ShelfItem> { it.resume }.thenByDescending { if (it.resume) it.time else 0L })
         }.stateIn(SuareApp.scope, SharingStarted.Eagerly, emptyList())
@@ -103,11 +108,14 @@ object Shelf {
             override fun onChange(selfChange: Boolean) = refresh()
         }
         runCatching {
-            ctx.contentResolver.registerContentObserver(Uri.parse("content://${TvContract.AUTHORITY}"), true, observer)
+            // Kanal ve yayın akışı tabloları izlenmez: canlı TV uygulamaları onları sürekli yazar, satır hiç yenilenemezdi.
+            ctx.contentResolver.registerContentObserver(TvContract.WatchNextPrograms.CONTENT_URI, true, observer)
+            ctx.contentResolver.registerContentObserver(TvContract.PreviewPrograms.CONTENT_URI, true, observer)
         }
         SuareApp.scope.launch(Dispatchers.IO) {
             published.value = load() // ilk açılış beklemesin
-            refresh.debounce(400).collect { published.value = load() }
+            // Değişiklik hemen okunur; o sırada gelenler tek bir okumada toplanır.
+            refresh.collect { published.value = load(); delay(400) }
         }
         refresh()
     }
@@ -124,13 +132,31 @@ object Shelf {
         Settings.update { it.copy(dismissed = (it.dismissed + dismissKey(i)).toList().takeLast(200).toSet()) }
     }
 
+    /**
+     * [item] içinde okunan sütunlar. Hepsi istenmez: bazı uygulamalar kanal kayıtlarına onlarca kilobaytlık veri
+     * koyuyor, bütün sütunlar okununca sorgu dakikalarca sürüp satırı boş bırakıyordu.
+     */
+    @SuppressLint("InlinedApi")
+    private val COLUMNS = arrayOf(
+        "_id", "package_name", TvContract.PreviewPrograms.COLUMN_BROWSABLE, TvContract.PreviewPrograms.COLUMN_TITLE,
+        TvContract.PreviewPrograms.COLUMN_SEASON_DISPLAY_NUMBER, TvContract.PreviewPrograms.COLUMN_EPISODE_DISPLAY_NUMBER,
+        TvContract.PreviewPrograms.COLUMN_EPISODE_TITLE, TvContract.PreviewPrograms.COLUMN_SHORT_DESCRIPTION,
+        TvContract.PreviewPrograms.COLUMN_POSTER_ART_ASPECT_RATIO, TvContract.PreviewPrograms.COLUMN_POSTER_ART_URI,
+        TvContract.PreviewPrograms.COLUMN_THUMBNAIL_URI, TvContract.PreviewPrograms.COLUMN_DURATION_MILLIS,
+        TvContract.PreviewPrograms.COLUMN_LAST_PLAYBACK_POSITION_MILLIS, TvContract.PreviewPrograms.COLUMN_INTENT_URI,
+        TvContract.PreviewPrograms.COLUMN_INTERNAL_PROVIDER_ID, TvContract.PreviewPrograms.COLUMN_TYPE,
+    )
+
+    /** Önizleme kanallarının adları */
+    @Volatile private var channels: Map<Long, String?> = emptyMap()
+
     @SuppressLint("NewApi", "InlinedApi")
     private fun load(): List<ShelfItem> {
         if (!hasPermission()) return emptyList()
         val resolver = context.contentResolver
-        fun <T> query(uri: Uri, map: (Cursor) -> T?): List<T> = try {
+        fun <T> query(uri: Uri, columns: Array<String>, map: (Cursor) -> T?): List<T> = try {
             // Sağlayıcı üçüncü taraflara seçim/sıralama izni vermiyor; süzme burada yapılır.
-            resolver.query(uri, null, null, null, null)?.use { c ->
+            resolver.query(uri, columns, null, null, null)?.use { c ->
                 buildList { while (c.moveToNext()) runCatching { map(c) }.getOrNull()?.let(::add) }
             }.orEmpty()
         } catch (e: RuntimeException) { // Sağlayıcısı olmayan veya kısıtlı kutular
@@ -138,20 +164,26 @@ object Shelf {
             emptyList()
         }
 
-        val channels = query(TvContract.Channels.CONTENT_URI) { c ->
-            c.long("_id") to c.str(TvContract.Channels.COLUMN_DISPLAY_NAME)
-        }.toMap()
-
-        val watchNext = query(TvContract.WatchNextPrograms.CONTENT_URI) { c ->
+        val watchNext = query(TvContract.WatchNextPrograms.CONTENT_URI, COLUMNS + arrayOf(
+            TvContract.WatchNextPrograms.COLUMN_WATCH_NEXT_TYPE, TvContract.WatchNextPrograms.COLUMN_LAST_ENGAGEMENT_TIME_UTC_MILLIS,
+        )) { c ->
             val type = c.long(TvContract.WatchNextPrograms.COLUMN_WATCH_NEXT_TYPE)
             c.item("wn", resume = type <= 1, channel = null)
         }
-        val previews = query(TvContract.PreviewPrograms.CONTENT_URI) { c ->
+        val previews = query(TvContract.PreviewPrograms.CONTENT_URI, COLUMNS + arrayOf(
+            TvContract.PreviewPrograms.COLUMN_WEIGHT, TvContract.PreviewPrograms.COLUMN_CHANNEL_ID,
+        )) { c ->
             val pos = c.long(TvContract.PreviewPrograms.COLUMN_LAST_PLAYBACK_POSITION_MILLIS)
             val weight = c.long(TvContract.PreviewPrograms.COLUMN_WEIGHT)
-            c.item("pp", resume = pos > 0, channel = channels[c.long(TvContract.PreviewPrograms.COLUMN_CHANNEL_ID)])
-                ?.let { weight to it }
-        }.sortedByDescending { it.first }.map { it.second }
+            c.item("pp", resume = pos > 0, channel = null)
+                ?.let { Triple(weight, c.long(TvContract.PreviewPrograms.COLUMN_CHANNEL_ID), it) }
+        }.sortedByDescending { it.first }.let { list ->
+            // Kanal tablosunda on binlerce canlı yayın olabilir; yalnızca adı bilinmeyen bir kanal gelince okunur.
+            if (list.any { it.second !in channels }) channels = list.associate { it.second to null } + query(
+                TvContract.Channels.CONTENT_URI, arrayOf("_id", TvContract.Channels.COLUMN_DISPLAY_NAME),
+            ) { c -> c.long("_id") to c.str(TvContract.Channels.COLUMN_DISPLAY_NAME) }.toMap().filterKeys { id -> list.any { it.second == id } }
+            list.map { it.third.copy(channel = channels[it.second]) }
+        }
 
         return (watchNext + previews).distinctBy { Triple(it.pkg, it.title, it.subtitle) }
     }

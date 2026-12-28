@@ -127,7 +127,7 @@ object Ink {
     val line = Color(0x1FFFFFFF)
     val fill = Color(0x17FFFFFF)
     /** Odaktaki öğenin üstüne düşen ışık; renkli dolgu yerine */
-    val glow = Color(0x1AFFFFFF)
+    val glow = Color(0x2EFFFFFF)
     /** Odakta olmayan satır yazısı */
     val rest = Color(0xADF7F4F2)
     val panel = Color(0xFF131217)
